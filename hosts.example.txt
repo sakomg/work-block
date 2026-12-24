@@ -1,0 +1,25 @@
+# Copy to ~/.config/work-block/hosts.txt and replace with your own hosts.
+# One exact host name per line. No URLs, no wildcards.
+
+# Apps to quit when the block is turned on (exact process name)
+app Slack
+
+# Chat
+slack.com
+app.slack.com
+edgeapi.slack.com
+wss-primary.slack.com
+wss-backup.slack.com
+your-company.slack.com
+
+# Microsoft 365
+login.microsoftonline.com
+outlook.office.com
+outlook.cloud.microsoft
+teams.microsoft.com
+teams.cloud.microsoft
+your-company.sharepoint.com
+
+# Company sites
+intranet.example.com
+your-company.atlassian.net

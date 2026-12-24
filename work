@@ -1,0 +1,99 @@
+#!/bin/bash
+# work-block: block work services on this Mac through /etc/hosts and keep logins.
+#   sudo work off   block        sudo work on   unblock        work status
+set -euo pipefail
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+
+HOSTS=/etc/hosts
+BACKUP=/etc/hosts.before-work-block
+BEGIN='# >>> work-block'
+END='# <<< work-block'
+
+USER_NAME=${SUDO_USER:-$(id -un)}
+USER_HOME=$(dscl . -read "/Users/$USER_NAME" NFSHomeDirectory 2>/dev/null | sed 's/^NFSHomeDirectory: *//')
+CONFIG="$USER_HOME/.config/work-block/hosts.txt"
+
+die() { echo "$*" >&2; exit 1; }
+need_root() { [ "$(id -u)" = 0 ] || die "sudo is required: sudo work $1"; }
+
+# Config without comments, blank lines and surrounding spaces.
+config() {
+  [ -r "$CONFIG" ] || die "Config not found: $CONFIG"
+  tr -d '\r' < "$CONFIG" | sed -E 's/#.*//; s/^[[:space:]]+//; s/[[:space:]]+$//; /^$/d'
+}
+
+apps() { config | sed -nE 's/^app[[:space:]]+//p'; }
+
+# Every host must be a plain full name: no URLs, wildcards or IP addresses.
+domains() {
+  local all bad
+  all=$(config | { grep -vE '^app[[:space:]]' || true; } | tr '[:upper:]' '[:lower:]' | sort -u)
+  [ -n "$all" ] || die "No hosts in $CONFIG"
+  bad=$(grep -vE '^([a-z0-9_]([a-z0-9_-]*[a-z0-9_])?\.)+[a-z][a-z0-9-]*[a-z0-9]$' <<<"$all" || true)
+  [ -z "$bad" ] || die "Not a valid host name in $CONFIG:"$'\n'"$bad"
+  echo "$all"
+}
+
+has() { grep -qxF "$1" "$HOSTS"; }
+is_blocked() { has "$BEGIN" && has "$END"; }
+
+check_markers() {
+  local b e
+  b=$(grep -cxF "$BEGIN" "$HOSTS" || true); e=$(grep -cxF "$END" "$HOSTS" || true)
+  if [ "$b" != "$e" ] || [ "$b" -gt 1 ]; then
+    die "The work-block section in $HOSTS is damaged, nothing changed. Backup: $BACKUP"
+  fi
+}
+
+without_block() { awk -v b="$BEGIN" -v e="$END" '$0==b{s=1;next} $0==e{s=0;next} !s' "$HOSTS"; }
+blocked_hosts() { awk -v b="$BEGIN" -v e="$END" '$0==b{s=1;next} $0==e{s=0} s && $1=="0.0.0.0"{print $2}' "$HOSTS"; }
+
+save() { # stdin -> hosts file, keeping its owner and permissions
+  local t; t=$(mktemp); cat > "$t"
+  grep -q localhost "$t" || { rm -f "$t"; die "The new hosts file looks wrong, nothing changed."; }
+  cat "$t" > "$HOSTS"; rm -f "$t"
+}
+
+flush() { dscacheutil -flushcache; killall -HUP mDNSResponder 2>/dev/null || true; }
+
+verify() {
+  local bad=0 n=0 d ips
+  while read -r d; do
+    n=$((n+1))
+    ips=$(dscacheutil -q host -a name "$d" | awk '/address:/{print $2}' | sort -u)
+    if [ -z "$ips" ] || grep -qvxE '0\.0\.0\.0|::' <<<"$ips"; then echo "  NOT blocked: $d"; bad=$((bad+1)); fi
+  done < <(blocked_hosts)
+  echo "Hosts checked: $n, not blocked: $bad"
+  [ "$bad" = 0 ]
+}
+
+quit_apps() {
+  local a
+  while read -r a; do
+    if pkill -x -u "$USER_NAME" -- "$a" 2>/dev/null; then echo "$a closed."; fi
+  done <<<"$1"
+}
+
+case "${1:-}" in
+  off)
+    need_root off; check_markers
+    list=$(domains); app_list=$(apps)
+    is_blocked || cp -p "$HOSTS" "$BACKUP"
+    { without_block; echo "$BEGIN"; awk '{print "0.0.0.0 " $1; print ":: " $1}' <<<"$list"; echo "$END"; } | save
+    flush
+    [ -z "$app_list" ] || quit_apps "$app_list"
+    sleep 1
+    verify || exit 1
+    echo "Work hosts are BLOCKED."
+    echo "Close work windows and restart your browser: old connections may still be open." ;;
+  on)
+    need_root on; check_markers
+    without_block | save
+    flush
+    echo "Block removed, work services are available." ;;
+  status)
+    check_markers
+    if is_blocked; then echo "Block is ON."; verify; else echo "Block is OFF."; fi ;;
+  list) domains ;;
+  *) echo "sudo work off | sudo work on | work status | work list"; exit 2 ;;
+esac
