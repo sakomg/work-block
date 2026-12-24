@@ -7,7 +7,8 @@ struct WorkBlockApp: App {
 
     var body: some SwiftUI.Scene {
         Window("Work Block", id: "main") {
-            MainView(status: work.status, indicators: work.indicators, address: address.text, busy: work.busy, problem: work.problem,
+            MainView(status: work.status, indicators: work.indicators, address: address.text,
+                     details: address.details, showDetails: address.expanded, toggleDetails: address.toggleDetails, busy: work.busy, problem: work.problem,
                      fixing: work.fixing, fix: { item in Switch.fix(for: item) },
                      apply: { fix in Task { await work.apply(fix) } },
                      toggle: { Task { await work.toggle() } },

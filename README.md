@@ -139,6 +139,8 @@ Keep in mind:
 
 The app shows the address and country that websites see, so you can tell whether your VPN is on. A Mac cannot know this by itself, so the app asks `www.cloudflare.com/cdn-cgi/trace` when you open it, switch to it or change networks. The country comes from a database of addresses and can be wrong. The `work` command never does this.
 
+Click **Current IP** to see the provider, the owner of the address, the network type, the location and the time zone, and whether a VPN or a system proxy is on. The first five come from `ipwho.is`, which the app asks only while the section is open. The VPN and proxy lines come from your Mac. "Data center" usually means a VPN or a server, and websites can see that too. The lines do not cover a proxy set inside a browser or another app.
+
 ## Limits
 
 - Only the exact names on your list are blocked. A host you missed still works, so keep work apps and browser profiles closed.

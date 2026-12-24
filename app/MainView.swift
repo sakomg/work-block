@@ -4,6 +4,9 @@ struct MainView: View {
     var status: Status?
     var indicators: [Indicator]?
     var address = "Checking"
+    var details: [Detail] = []
+    var showDetails = false
+    var toggleDetails: () -> Void = {}
     var busy = false
     var problem: String?
     var fixing: Fix?
@@ -37,7 +40,7 @@ struct MainView: View {
         .foregroundStyle(text)
         .padding(.horizontal, 24)
         .padding(.bottom, 24)
-        .frame(width: 780, height: 508)
+        .frame(width: 780, height: 508 + (showDetails ? Self.detailsHeight : 0))
         .background(alignment: .top) { Scene(off: off).ignoresSafeArea() }
         .animation(.easeInOut(duration: 0.9), value: off)
     }
@@ -64,8 +67,24 @@ struct MainView: View {
                     row("Apps", apps(status), alert: status.workOff && !status.openApps.isEmpty)
                 }
                 row("Browser extension", off ? "Set to block" : "Set to open")
-                row("Current IP", address)
+                addressRow
                     .help("The address and country that websites see now, with your VPN if it is on. Checked with Cloudflare.")
+                if showDetails {
+                    VStack(spacing: 6) {
+                        ForEach(details) { item in
+                            HStack {
+                                Text(item.name).opacity(0.75)
+                                Spacer()
+                                Text(item.value).lineLimit(1).textSelection(.enabled).help(item.value)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                    .font(.system(size: 12))
+                    .frame(maxWidth: .infinity, minHeight: Self.detailsHeight - 31, alignment: .top)
+                    .padding(10)
+                    .background(text.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
                 Divider().overlay(text.opacity(0.2))
                 Text(leftoverTitle).font(.system(size: 13, weight: .semibold))
                 if indicators?.isEmpty == true {
@@ -96,6 +115,27 @@ struct MainView: View {
         }
         .padding(18)
         .background(off ? Palette.night : Color.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    /// Room for seven lines, so the window does not jump when the answer arrives.
+    private static let detailsHeight: CGFloat = 172
+
+    private var addressRow: some View {
+        HStack {
+            Button(action: toggleDetails) {
+                HStack(spacing: 5) {
+                    Text("Current IP").opacity(0.75)
+                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
+                        .rotationEffect(.degrees(showDetails ? 90 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(showDetails ? "Hide IP details" : "Show IP details")
+            Spacer()
+            Text(address).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.8).textSelection(.enabled)
+        }
+        .font(.system(size: 13))
     }
 
     private var leftoverTitle: String {
@@ -168,6 +208,7 @@ private struct Scene: View {
             LinearGradient(colors: [Palette.day, Palette.haze], startPoint: .top, endPoint: .bottom)
             LinearGradient(stops: [.init(color: Palette.night, location: 0), .init(color: Palette.dusk, location: 0.38),
                                    .init(color: Palette.coral, location: 0.6)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 540)  // keeps the sunset at the horizon when the window grows
                 .opacity(off ? 1 : 0)
             Circle().fill(Palette.sun)
                 .frame(width: 130, height: 130)
