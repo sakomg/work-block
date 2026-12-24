@@ -35,17 +35,17 @@ work list         # show the hosts from your config
 
 ## Install
 
-### With Codex or another coding agent
+### With a coding agent
 
-Paste this into the agent. It installs what is missing and checks each step. You type your Mac password, review the hosts list and load the browser extension.
+Paste this into any agent that can run commands on your Mac, such as Codex, Claude Code, Cursor or Gemini CLI. It installs what is missing and checks each step. You type your Mac password, review the hosts list and load the browser extension.
 
 ```
 Install Work Block on this Mac. Fetch these instructions with curl and follow them step by step:
-https://raw.githubusercontent.com/sakomg/work-block/main/docs/install-with-codex.md
+https://raw.githubusercontent.com/sakomg/work-block/main/docs/install-with-agent.md
 Read them fully first. Stop and ask me whenever a step needs me or the result differs from what is expected.
 ```
 
-### By hand
+### Without an agent
 
 You need macOS 13 or later and an administrator account. If your Mac is managed by your company, check with IT first: it may restrict changes to `/etc/hosts` or browser extensions.
 

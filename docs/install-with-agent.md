@@ -1,6 +1,6 @@
-# Install Work Block with Codex
+# Install Work Block with a coding agent
 
-Instructions for a coding agent that installs Work Block on a colleague's Mac. The colleague is at the keyboard and is called "the user" below.
+Step-by-step instructions for any coding agent that can run shell commands on the Mac, such as Codex, Claude Code, Cursor or Gemini CLI. The person at the keyboard is called "the user" below. A person can follow the same steps in Terminal without an agent.
 
 Work Block blocks work services on a Mac during a holiday and keeps the user signed in. Read `README.md`, `install.sh` and `work` in the repository before you run them.
 
@@ -8,7 +8,9 @@ Work Block blocks work services on a Mac during a holiday and keeps the user sig
 
 - Run the steps in order. After each step compare the result with "Expect". If it differs, stop, show the output and explain it.
 - Never ask for the Mac password in the chat, never store it and never pipe it to `sudo`. Commands that need it run in a Terminal window that you open, where the user types it.
-- Your sandbox may block the network, `sudo` and files outside the workspace. Ask the user to approve those commands. Do not turn the sandbox off for the whole session.
+- You must run on the user's Mac, not in a cloud environment. `uname` must print `Darwin`. If it does not, or if you cannot run commands, stop and give the user the steps to run in Terminal.
+- Your sandbox or permission settings may block the network, `sudo` and files outside the workspace. Ask the user to approve those commands one by one. Do not turn the protection off for the whole session.
+- If your tool limits how long a command may run, split the waiting loops into shorter ones.
 - The hosts list reveals the employer, clients and internal systems. Do not print it, paste it in the chat, commit it or upload it. Show counts only.
 - Do not edit `/etc/hosts` yourself. Do not delete cookies, sign out of anything or quit the user's apps.
 - Do not run `work off` or press "Turn work off" until the user has saved their work and says yes.
@@ -20,13 +22,14 @@ Work Block blocks work services on a Mac during a holiday and keeps the user sig
 ## 1. Check the Mac
 
 ```bash
+uname
 sw_vers -productVersion
 id -Gn | tr ' ' '\n' | grep -x admin || echo "NOT ADMIN"
 profiles status -type enrollment
 df -h / | tail -1
 ```
 
-Expect: version 13 or later, `admin`, and at least 5 GB free.
+Expect: `Darwin`, version 13 or later, `admin`, and at least 5 GB free.
 
 - Version below 13 or `NOT ADMIN`: stop. Work Block cannot be installed.
 - `MDM enrollment: Yes`: the company manages this Mac. Ask the user whether IT allows changes to `/etc/hosts` and unpacked browser extensions. Continue only after a clear yes.
