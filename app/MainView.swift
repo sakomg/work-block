@@ -3,6 +3,7 @@ import SwiftUI
 struct MainView: View {
     var status: Status?
     var indicators: [Indicator]?
+    var address = "Checking"
     var busy = false
     var problem: String?
     var fixing: Fix?
@@ -36,7 +37,7 @@ struct MainView: View {
         .foregroundStyle(text)
         .padding(.horizontal, 24)
         .padding(.bottom, 24)
-        .frame(width: 780, height: 468)
+        .frame(width: 780, height: 508)
         .background(alignment: .top) { Scene(off: off).ignoresSafeArea() }
         .animation(.easeInOut(duration: 0.9), value: off)
     }
@@ -63,6 +64,8 @@ struct MainView: View {
                     row("Apps", apps(status), alert: status.workOff && !status.openApps.isEmpty)
                 }
                 row("Browser extension", off ? "Set to block" : "Set to open")
+                row("Current IP", address)
+                    .help("The address and country that websites see now, with your VPN if it is on. Checked with Cloudflare.")
                 Divider().overlay(text.opacity(0.2))
                 Text(leftoverTitle).font(.system(size: 13, weight: .semibold))
                 if indicators?.isEmpty == true {
@@ -101,12 +104,13 @@ struct MainView: View {
         guard off else { return "Active on this Mac" }
         let found = indicators.filter { $0.state == .found }.count
         if found > 0 { return "Still active on this Mac" }
-        return indicators.contains { $0.state == .unknown } ? "Nothing found, some checks did not run" : "Nothing left running"
+        if indicators.contains(where: { $0.state == .unknown }) { return "Nothing found, some checks did not run" }
+        return indicators.contains { $0.state == .blocked } ? "Work profiles are loaded, but blocked" : "Nothing left running"
     }
 
     private func indicatorRow(_ item: Indicator) -> some View {
-        let color = item.state == .unknown ? text.opacity(0.5) : item.state == .clear ? Palette.clear : off ? Palette.coral : Palette.sun
-        let icon = item.state == .unknown ? "questionmark.circle" : item.state == .clear ? "checkmark.circle.fill" : "exclamationmark.circle.fill"
+        let color = item.state == .unknown ? text.opacity(0.5) : item.state == .clear || item.state == .blocked ? Palette.clear : off ? Palette.coral : Palette.sun
+        let icon = item.state == .unknown ? "questionmark.circle" : item.state == .clear ? "checkmark.circle.fill" : item.state == .blocked ? "lock.circle.fill" : "exclamationmark.circle.fill"
         let action = fix(item)
         return HStack(spacing: 10) {
             Image(systemName: icon).font(.system(size: 15)).foregroundStyle(color)
@@ -138,7 +142,7 @@ struct MainView: View {
         HStack {
             Text(name).opacity(0.75)
             Spacer()
-            Text(value).fontWeight(.medium).foregroundStyle(alert ? Palette.coral : text)
+            Text(value).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.8).textSelection(.enabled).foregroundStyle(alert ? Palette.coral : text)
         }
         .font(.system(size: 13))
         .accessibilityElement(children: .combine)

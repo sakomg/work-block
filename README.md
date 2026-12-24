@@ -52,7 +52,7 @@ You need macOS 13 or later and an administrator account. If your Mac is managed 
 4. If you keep work in a separate browser profile, load the [browser extension](#browser-extension) there.
 5. Open **Work Block** from Spotlight, press **Turn work off** and check that work sites stop loading. Press **Turn work on** to go back.
 
-The app is built on your Mac from the source in `app` and installed to the Applications folder of your home folder. It shows whether work is on or off, how many hosts are blocked, which of your apps are still open and [what is still active](#what-is-still-active).
+The app is built on your Mac from the source in `app` and installed to the Applications folder of your home folder. It shows your current IP address and country, whether work is on or off, how many hosts are blocked, which of your apps are still open and [what is still active](#what-is-still-active).
 
 To update, run `git pull` and `./install.sh` again, then click the reload icon on the extension's card in each work profile. Your list is kept.
 
@@ -118,6 +118,8 @@ The app repeats these checks every 5 seconds while it is open. `work check` prin
 | Background tasks | Running programs or loaded background jobs of common work software: Microsoft updater, Teams, Outlook, OneDrive, Company Portal, Slack, Zoom, Webex, Box, Cisco VPN, GlobalProtect, Zscaler and Jamf, plus the apps on your list. |
 | Work syncs | OneDrive and Box folders, and Exchange accounts in macOS. |
 
+Some browsers load all profiles at start, even if you do not open them. A profile marked "pages blocked" is loaded, but its extension is on and the browser has saved the rule that blocks every page there.
+
 The button next to a line helps you deal with it:
 
 - **Quit** closes the app or browser, with its personal windows too. Reopen the browser with your personal profile only.
@@ -128,9 +130,14 @@ The button next to a line helps you deal with it:
 Keep in mind:
 
 - "Safari (WebKit)" can also be another app that shows web pages through the macOS web engine, such as Mail.
-- Large services share addresses, so a personal site can show up under Work connections.
+- Large services share addresses, so a personal site can show up under Work connections. For example, many Salesforce customers are on the same servers. Close the tabs you suspect and see if the line clears.
+- Close all tabs in your work profiles before you turn work off. Otherwise the browser may restore them at its next start, and they will try to connect.
 - Work syncs shows what is set up, even if your hosts list already blocks it.
 - "None" means none of these checks found anything. It does not cover software they do not know.
+
+## Current IP
+
+The app shows the address and country that websites see, so you can tell whether your VPN is on. A Mac cannot know this by itself, so the app asks `www.cloudflare.com/cdn-cgi/trace` when you open it, switch to it or change networks. The country comes from a database of addresses and can be wrong. The `work` command never does this.
 
 ## Limits
 

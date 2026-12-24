@@ -160,6 +160,19 @@ hidden_browsers() {
   done <<<"$1"
 }
 
+# True if the extension is on in this profile and the browser has saved its rule that blocks every page.
+pages_blocked() {
+  local id prefs reasons
+  # The browser derives the id of an unpacked extension from its folder.
+  id=$(printf %s "$EXTENSION" | shasum -a 256 | cut -c1-32 | tr '0-9a-f' 'a-p')
+  grep -qsF '"type":"block"' "$1/DNR Extension Rules/$id/rules.json" || return 1
+  for prefs in "$1/Secure Preferences" "$1/Preferences"; do
+    reasons=$(plutil -extract "extensions.settings.$id.disable_reasons" json -o - "$prefs" 2>/dev/null) || continue
+    [ "$reasons" = '[]' ]; return
+  done
+  return 1
+}
+
 # Work profiles that a running browser has loaded: those with the extension and those named in the list.
 open_profiles() {
   local names browser name dir
@@ -169,8 +182,8 @@ open_profiles() {
   { chromium_profiles; [ -z "$names" ] || firefox_profiles; } | while IFS=$'\t' read -r browser name dir; do
     grep -qixF -- "$name" <<<"$names" || grep -qsF '.config/work-block/extension' "$dir/Secure Preferences" "$dir/Preferences" || continue
     [ -n "$(lsof -t -- "$dir/History" "$dir/Cookies" "$dir/Network/Cookies" "$dir/places.sqlite" "$dir/cookies.sqlite" 2>/dev/null || true)" ] || continue
-    printf '%s\t%s\n' "$browser" "$name"
-  done | sort -u | awk -F'\t' '$1!=b{if (b) print l; b=$1; l=toupper(substr(b,1,1)) substr(b,2) ": " $2; next} {l=l ", " $2} END{if (b) print l}'
+    printf '%s\t%s\t%s\n' "$browser" "$(pages_blocked "$dir" && echo ' (pages blocked)')" "$name"
+  done | sort -u | awk -F'\t' '$1 FS $2!=k{if (k) print l e; k=$1 FS $2; e=$2; l=toupper(substr($1,1,1)) substr($1,2) ": " $3; next} {l=l ", " $3} END{if (k) print l e}'
 }
 
 # Programs of this user that are connected to a saved work address.
@@ -246,7 +259,10 @@ case "${1:-}" in
     report "Open work profiles" "$(open_profiles)" "; "
     if ! is_blocked; then echo "Work connections: not checked, work is on"
     elif [ ! -s "$ADDRESSES" ]; then echo "Work connections: not checked, addresses are not saved yet"
-    else report "Work connections" "$(open_connections)" ", "; fi
+    else
+      found=$(open_connections)
+      report "Work connections" "${found:+$found (address can be shared)}" ", "
+    fi
     report "Background tasks" "$(background_tasks)" ", "
     report "Work syncs" "$(syncs)" ", " ;;
   addresses)

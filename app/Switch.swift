@@ -11,17 +11,24 @@ struct Status: Equatable {
 
 /// One line of `work check`: activity that is still left on this Mac.
 struct Indicator: Equatable, Identifiable {
-    enum State { case clear, found, unknown }
+    enum State { case clear, blocked, found, unknown }
+    static let blockedMark = " (pages blocked)"
     var id: String { name }
     let name: String
     let value: String
-    var state: State { value == "none" ? .clear : value.hasPrefix("not checked") ? .unknown : .found }
+    var state: State {
+        if value == "none" { return .clear }
+        if value.hasPrefix("not checked") { return .unknown }
+        return value.components(separatedBy: "; ").allSatisfy { $0.hasSuffix(Self.blockedMark) } ? .blocked : .found
+    }
     var needsAccess: Bool { value.hasSuffix("Full Disk Access") || value.hasSuffix("more not checked") }
     var needsAddresses: Bool { value.hasSuffix("not saved yet") }
     /// Program names in the value, without the profile names after the colon.
     var programs: [String] {
         guard state == .found else { return [] }
+        let value = value.replacingOccurrences(of: " (address can be shared)", with: "")
         return value.components(separatedBy: value.contains("; ") || name == "Open work profiles" ? "; " : ", ")
+            .filter { !$0.hasSuffix(Self.blockedMark) }
             .map { $0.components(separatedBy: ": ")[0].replacingOccurrences(of: "-", with: " ").replacingOccurrences(of: " (WebKit)", with: "") }
     }
 }
