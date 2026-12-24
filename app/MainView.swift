@@ -3,10 +3,9 @@ import SwiftUI
 struct MainView: View {
     var status: Status?
     var indicators: [Indicator]?
-    var address = "Checking"
+    var place = "Checking"
+    var ip = ""
     var details: [Detail] = []
-    var showDetails = false
-    var toggleDetails: () -> Void = {}
     var busy = false
     var problem: String?
     var fixing: Fix?
@@ -32,15 +31,17 @@ struct MainView: View {
                     .font(.system(size: 14))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 2)
+                Spacer(minLength: 0)
+                addressCard
             }
-            .frame(width: 260, alignment: .leading)
+            .frame(width: 300, alignment: .leading)
             .padding(.top, 8)
             panel.frame(maxHeight: .infinity)
         }
         .foregroundStyle(text)
         .padding(.horizontal, 24)
         .padding(.bottom, 24)
-        .frame(width: 780, height: 508 + (showDetails ? Self.detailsHeight : 0))
+        .frame(width: 820, height: 492)
         .background(alignment: .top) { Scene(off: off).ignoresSafeArea() }
         .animation(.easeInOut(duration: 0.9), value: off)
     }
@@ -67,24 +68,6 @@ struct MainView: View {
                     row("Apps", apps(status), alert: status.workOff && !status.openApps.isEmpty)
                 }
                 row("Browser extension", off ? "Set to block" : "Set to open")
-                addressRow
-                    .help("The address and country that websites see now, with your VPN if it is on. Checked with Cloudflare.")
-                if showDetails {
-                    VStack(spacing: 6) {
-                        ForEach(details) { item in
-                            HStack {
-                                Text(item.name).opacity(0.75)
-                                Spacer()
-                                Text(item.value).lineLimit(1).textSelection(.enabled).help(item.value)
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                    .font(.system(size: 12))
-                    .frame(maxWidth: .infinity, minHeight: Self.detailsHeight - 31, alignment: .top)
-                    .padding(10)
-                    .background(text.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                }
                 Divider().overlay(text.opacity(0.2))
                 Text(leftoverTitle).font(.system(size: 13, weight: .semibold))
                 if indicators?.isEmpty == true {
@@ -117,25 +100,28 @@ struct MainView: View {
         .background(off ? Palette.night : Color.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    /// Room for seven lines, so the window does not jump when the answer arrives.
-    private static let detailsHeight: CGFloat = 172
-
-    private var addressRow: some View {
-        HStack {
-            Button(action: toggleDetails) {
-                HStack(spacing: 5) {
-                    Text("Current IP").opacity(0.75)
-                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
-                        .rotationEffect(.degrees(showDetails ? 90 : 0))
-                }
-                .contentShape(Rectangle())
+    private var addressCard: some View {
+        VStack(spacing: 6) {
+            HStack {
+                Text(place).lineLimit(1).fixedSize()
+                Spacer()
+                Text(ip).lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(ip)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(showDetails ? "Hide IP details" : "Show IP details")
-            Spacer()
-            Text(address).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.8).textSelection(.enabled)
+            .font(.system(size: 13, weight: .semibold))
+            .padding(.bottom, 3)
+            ForEach(details) { item in
+                HStack {
+                    Text(item.name).opacity(0.75).fixedSize()
+                    Spacer()
+                    Text(item.value).lineLimit(1).textSelection(.enabled).help(item.value)
+                }
+                .font(.system(size: 12))
+                .accessibilityElement(children: .combine)
+            }
         }
-        .font(.system(size: 13))
+        .padding(14)
+        .background(off ? Palette.night : Color.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .help("The address that websites see now, with your VPN if it is on. Checked with Cloudflare and ipwho.is.")
     }
 
     private var leftoverTitle: String {
@@ -201,18 +187,17 @@ struct MainView: View {
 /// Day over the sea while work is on, sunset while it is off.
 private struct Scene: View {
     var off: Bool
-    private let horizon: CGFloat = 336
+    private let horizon: CGFloat = 262
 
     var body: some View {
         ZStack(alignment: .top) {
             LinearGradient(colors: [Palette.day, Palette.haze], startPoint: .top, endPoint: .bottom)
-            LinearGradient(stops: [.init(color: Palette.night, location: 0), .init(color: Palette.dusk, location: 0.38),
-                                   .init(color: Palette.coral, location: 0.6)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 540)  // keeps the sunset at the horizon when the window grows
+            LinearGradient(stops: [.init(color: Palette.night, location: 0), .init(color: Palette.dusk, location: 0.3),
+                                   .init(color: Palette.coral, location: 0.52)], startPoint: .top, endPoint: .bottom)
                 .opacity(off ? 1 : 0)
             Circle().fill(Palette.sun)
                 .frame(width: 130, height: 130)
-                .offset(x: off ? -236 : -200, y: off ? horizon - 72 : 212)
+                .offset(x: off ? -236 : -186, y: off ? horizon - 72 : 150)
             VStack(spacing: 0) {
                 Color.clear.frame(height: horizon)
                 ZStack(alignment: .top) {
@@ -224,7 +209,7 @@ private struct Scene: View {
                         }
                     }
                     .padding(.top, 8)
-                    .offset(x: off ? -236 : -200)
+                    .offset(x: off ? -236 : -186)
                     .opacity(off ? 0.9 : 0.55)
                 }
             }

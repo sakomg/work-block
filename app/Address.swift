@@ -1,7 +1,7 @@
 import Foundation
 import Network
 
-/// One line of the section under the current IP.
+/// One line of the IP card.
 struct Detail: Equatable, Identifiable {
     var id: String { name }
     let name: String
@@ -17,9 +17,9 @@ final class Address: ObservableObject {
     }
 
     @Published var state = State.checking
-    @Published var expanded = false
-    @Published private(set) var details: [Detail] = []
-    private var tunnel: String?
+    @Published private(set) var provider = Address.empty("Checking")
+    @Published private var tunnel: String?
+    private var loaded: String?
     private static let source = URL(string: "https://www.cloudflare.com/cdn-cgi/trace")!
     private let monitor = NWPathMonitor()
     private var task: Task<Void, Never>?
@@ -48,28 +48,31 @@ final class Address: ObservableObject {
             let result = await Self.look()
             guard !Task.isCancelled else { return }
             state = result
-            if expanded { await loadDetails() }
+            await loadProvider()
         }
     }
 
-    /// Provider details come from ipwho.is, and only while the section is open.
-    func toggleDetails() {
-        expanded.toggle()
-        guard expanded else { return }
-        details = local()
-        Task { await loadDetails() }
+    /// The card always has the same lines, so nothing moves when the answers arrive.
+    var details: [Detail] { provider + local() }
+
+    static func empty(_ value: String) -> [Detail] {
+        ["Provider", "Address owner", "Network type", "Location", "Time zone"].map { Detail(name: $0, value: value) }
     }
 
-    private func loadDetails() async {
+    /// Asks ipwho.is once for each new address.
+    private func loadProvider() async {
         guard case .known(let ip, _) = state, let url = URL(string: "https://ipwho.is/\(ip)") else {
-            details = [Detail(name: "Provider", value: "Unavailable")] + local()
+            loaded = nil
+            provider = Self.empty("Unavailable")
             return
         }
-        if details.count <= local().count { details = [Detail(name: "Provider", value: "Checking")] + local() }
-        let data = await Self.fetch(url)
+        guard ip != loaded else { return }
+        provider = Self.empty("Checking")
+        let answer = await Self.fetch(url).flatMap(Self.provider)
         // The address may have changed while the answer was on its way.
-        guard case .known(ip, _) = state else { return }
-        details = (data.flatMap(Self.provider) ?? [Detail(name: "Provider", value: "Unavailable")]) + local()
+        guard !Task.isCancelled, case .known(ip, _) = state else { return }
+        loaded = answer == nil ? nil : ip
+        provider = answer ?? Self.empty("Unavailable")
     }
 
     static func provider(_ data: Data) -> [Detail]? {
@@ -89,14 +92,9 @@ final class Address: ObservableObject {
         let provider = [filled(link?.isp) ?? filled(link?.org), link?.asn.map { "AS\($0)" }].compactMap { $0 }.joined(separator: ", ")
         let zone = answer.timezone?.id.flatMap(TimeZone.init(identifier:))
         let sameTime = zone?.secondsFromGMT() == TimeZone.current.secondsFromGMT()
-        let rows: [(String, String?)] = [
-            ("Provider", provider),
-            ("Address owner", link?.org),
-            ("Network type", type ?? "Unknown"),
-            ("Location", [answer.city, answer.country].compactMap(filled).joined(separator: ", ")),
-            ("Time zone", zone.map { "\($0.identifier), \(sameTime ? "same time as" : "differs from") this Mac" }),
-        ]
-        return rows.compactMap { name, value in value.flatMap { $0.isEmpty ? nil : Detail(name: name, value: $0) } }
+        let location = [answer.city, answer.country].compactMap(filled).joined(separator: ", ")
+        let values = [provider, link?.org, type, location, zone.map { sameTime ? "Same as this Mac" : "\($0.identifier), not as this Mac" }]
+        return zip(empty(""), values).map { Detail(name: $0.name, value: filled($1) ?? "Unknown") }
     }
 
     private static func filled(_ text: String?) -> String? { text?.isEmpty == false ? text : nil }
@@ -142,13 +140,18 @@ final class Address: ObservableObject {
         return String(String.UnicodeScalarView(country.unicodeScalars.compactMap { UnicodeScalar(127397 + $0.value) }))
     }
 
-    var text: String {
+    var place: String {
         switch state {
         case .checking: return "Checking"
         case .unavailable: return "Unavailable"
-        case .known(let ip, let country):
-            let name = Self.flag(country).isEmpty ? "" : Locale(identifier: "en").localizedString(forRegionCode: country) ?? country
-            return [Self.flag(country), name, ip].filter { !$0.isEmpty }.joined(separator: "  ")
+        case .known(_, let country):
+            let flag = Self.flag(country)
+            return flag.isEmpty ? "Unknown country" : "\(flag)  \(Locale(identifier: "en").localizedString(forRegionCode: country) ?? country)"
         }
+    }
+
+    var ip: String {
+        if case .known(let ip, _) = state { return ip }
+        return ""
     }
 }

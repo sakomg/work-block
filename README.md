@@ -52,6 +52,8 @@ You need macOS 13 or later and an administrator account. If your Mac is managed 
 4. If you keep work in a separate browser profile, load the [browser extension](#browser-extension) there.
 5. Open **Work Block** from Spotlight, press **Turn work off** and check that work sites stop loading. Press **Turn work on** to go back.
 
+To have a coding agent do this for you, give it [these instructions](docs/install-with-codex.md).
+
 The app is built on your Mac from the source in `app` and installed to the Applications folder of your home folder. It shows your current IP address and country, whether work is on or off, how many hosts are blocked, which of your apps are still open and [what is still active](#what-is-still-active).
 
 To update, run `git pull` and `./install.sh` again, then click the reload icon on the extension's card in each work profile. Your list is kept.
@@ -137,9 +139,11 @@ Keep in mind:
 
 ## Current IP
 
-The app shows the address and country that websites see, so you can tell whether your VPN is on. A Mac cannot know this by itself, so the app asks `www.cloudflare.com/cdn-cgi/trace` when you open it, switch to it or change networks. The country comes from a database of addresses and can be wrong. The `work` command never does this.
+The card on the left shows the address and country that websites see, so you can tell whether your VPN is on. It also shows the provider, the owner of the address, the network type, the location and the time zone, and whether a VPN or a system proxy is on.
 
-Click **Current IP** to see the provider, the owner of the address, the network type, the location and the time zone, and whether a VPN or a system proxy is on. The first five come from `ipwho.is`, which the app asks only while the section is open. The VPN and proxy lines come from your Mac. "Data center" usually means a VPN or a server, and websites can see that too. The lines do not cover a proxy set inside a browser or another app.
+A Mac cannot know its public address by itself. When you open the app, switch to it or change networks, it asks `www.cloudflare.com/cdn-cgi/trace` for the address and country. It then asks `ipwho.is` about each new address. The VPN and proxy lines come from your Mac. The `work` command never does any of this.
+
+These databases can be wrong. "Data center" usually means a VPN or a server, and websites can see that too. The card does not cover a proxy set inside a browser or another app.
 
 ## Limits
 
