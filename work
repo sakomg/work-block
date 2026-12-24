@@ -1,6 +1,8 @@
 #!/bin/bash
 # work-block: block work services on this Mac and keep logins.
 #   sudo work off   block        sudo work on   unblock        work status
+#   work check      show work activity that is still left on this Mac
+#   work addresses  look up the addresses of your hosts, for the connections check
 set -euo pipefail
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 
@@ -13,6 +15,22 @@ USER_NAME=${SUDO_USER:-$(id -un)}
 USER_HOME=$(dscl . -read "/Users/$USER_NAME" NFSHomeDirectory 2>/dev/null | sed 's/^NFSHomeDirectory: *//')
 CONFIG="$USER_HOME/.config/work-block/hosts.txt"
 EXTENSION="$USER_HOME/.config/work-block/extension"
+ADDRESSES="$USER_HOME/.config/work-block/addresses.txt"
+
+# Work software that syncs or updates in the background: name;launchd label;app bundle
+KNOWN='Microsoft updater;com\.microsoft\.(autoupdate|update);Microsoft (AutoUpdate|Update Assistant)
+Teams;com\.microsoft\.teams;Microsoft Teams[^/]*
+Outlook;com\.microsoft\.outlook;Microsoft Outlook
+OneDrive;com\.microsoft\.(onedrive|syncreporter);OneDrive[^/]*
+Company Portal;com\.microsoft\.(intune|companyportal);(Company Portal|Microsoft Intune[^/]*)
+Slack;com\.tinyspeck;Slack
+Zoom;us\.zoom;(zoom\.us|ZoomUpdater)
+Webex;(com\.webex|com\.cisco\.webex);Webex[^/]*
+Box;com\.box\.;Box( [^/]*)?
+Cisco VPN;com\.cisco\.(anyconnect|secureclient);Cisco (AnyConnect|Secure Client)[^/]*
+GlobalProtect;com\.paloaltonetworks;GlobalProtect
+Zscaler;com\.zscaler;Zscaler[^/]*
+Jamf;com\.jamf;(Jamf[^/]*|Self Service[^/]*)'
 
 die() { echo "$*" >&2; exit 1; }
 need_root() {
@@ -27,11 +45,12 @@ config() {
 }
 
 apps() { config | sed -nE 's/^app[[:space:]]+//p'; }
+profiles() { config | sed -nE 's/^profile[[:space:]]+//p'; }
 
 # Every host must be a plain full name: no URLs, wildcards or IP addresses.
 domains() {
   local all bad
-  all=$(config | { grep -vE '^app[[:space:]]' || true; } | tr '[:upper:]' '[:lower:]' | sort -u)
+  all=$(config | { grep -vE '^(app|profile)[[:space:]]' || true; } | tr '[:upper:]' '[:lower:]' | sort -u)
   [ -n "$all" ] || die "No hosts in $CONFIG"
   bad=$(grep -vE '^([a-z0-9_]([a-z0-9_-]*[a-z0-9_])?\.)+[a-z][a-z0-9-]*[a-z0-9]$' <<<"$all" || true)
   [ -z "$bad" ] || die "Not a valid host name in $CONFIG:"$'\n'"$bad"
@@ -72,7 +91,7 @@ verify() {
 }
 
 # The browser extension reads this file. Written as the user, not as root.
-as_user() { sudo -u "$USER_NAME" "$@"; }
+as_user() { if [ "$(id -u)" = 0 ]; then sudo -u "$USER_NAME" "$@"; else "$@"; fi; }
 set_extension() {
   [ -d "$EXTENSION" ] || return 0
   echo "{\"blocked\": $1}" | as_user tee "$EXTENSION/state.json" >/dev/null
@@ -86,11 +105,125 @@ quit_apps() {
   done <<<"$1"
 }
 
+# Browsers whose data macOS may hide: data folder;file in it;app
+CHROMIUM='Google/Chrome;Local State;Google Chrome
+Microsoft Edge;Local State;Microsoft Edge
+BraveSoftware/Brave-Browser;Local State;Brave Browser
+Vivaldi;Local State;Vivaldi
+com.operasoftware.Opera;Local State;Opera
+Arc/User Data;Local State;Arc
+Dia/User Data;Local State;Dia'
+FIREFOX='Firefox;profiles.ini;Firefox
+zen;profiles.ini;Zen'
+
+# Addresses of the work hosts, saved just before the block so that connections left open can be recognised.
+save_addresses() {
+  local found
+  found=$(xargs -P 40 -I{} dig +short +time=2 +tries=1 {} A {} AAAA <<<"$1" 2>/dev/null | grep -E '^[0-9.]+$|^[0-9a-f:]+$' | grep -vxE '0\.0\.0\.0|::|127\..*' | sort -u || true)
+  if [ -n "$found" ]; then as_user tee "$ADDRESSES" <<<"$found" >/dev/null; else rm -f "$ADDRESSES"; fi
+}
+
+# The checks below only read local state. Each prints one name per line, or nothing.
+# A line with ? means that macOS did not let this program read something.
+
+# Every browser profile of this user: browser, name and folder, separated by tabs.
+chromium_profiles() {
+  local support="$USER_HOME/Library/Application Support" prefs dir data name
+  for prefs in "$support"/*/{Default,Profile\ *}/Preferences "$support"/*/*/{Default,Profile\ *}/Preferences; do
+    [ -f "$prefs" ] || continue
+    dir=${prefs%/*}; data=${dir%/*}
+    name=$(plutil -extract "profile.info_cache.${dir##*/}.name" raw -o - "$data/Local State" 2>/dev/null) || name=${dir##*/}
+    data=${data%/User Data}; data=${data##*/}
+    printf '%s\t%s\t%s\n' "${data##*.}" "$name" "$dir"
+  done
+}
+firefox_profiles() {
+  local root browser db
+  for root in "$USER_HOME/Library/Application Support"/*/; do
+    [ -r "$root/profiles.ini" ] && head -c1 "$root/profiles.ini" >/dev/null 2>&1 || continue
+    root=${root%/}; browser=${root##*/}
+    {
+      awk -F= '/^\[/{n=""} $1=="Name"{n=substr($0,6)} $1=="Path"{print n "\t" substr($0,6)}' "$root/profiles.ini"
+      for db in "$root/Profile Groups"/*.sqlite; do
+        [ ! -f "$db" ] || sqlite3 -readonly -separator $'\t' "$db" 'select name, path from Profiles' 2>/dev/null || true
+      done
+    } | awk -F'\t' -v b="$browser" -v r="$root" '{print b "\t" $1 "\t" ($2 ~ /^\// ? $2 : r "/" $2)}'
+  done
+}
+
+# macOS can hide the data of some browsers from other apps. Reports the running ones that are hidden.
+hidden_browsers() {
+  local dir file bundle
+  while IFS=';' read -r dir file bundle; do
+    dir="$USER_HOME/Library/Application Support/$dir"
+    if [ -d "$dir" ] && pgrep -f -u "$USER_NAME" "/$bundle\.app/Contents/MacOS/" >/dev/null && ! head -c1 "$dir/$file" >/dev/null 2>&1; then echo '?'; fi
+  done <<<"$1"
+}
+
+# Work profiles that a running browser has loaded: those with the extension and those named in the list.
+open_profiles() {
+  local names browser name dir
+  names=$(profiles)
+  hidden_browsers "$CHROMIUM"
+  [ -z "$names" ] || hidden_browsers "$FIREFOX"
+  { chromium_profiles; [ -z "$names" ] || firefox_profiles; } | while IFS=$'\t' read -r browser name dir; do
+    grep -qixF -- "$name" <<<"$names" || grep -qsF '.config/work-block/extension' "$dir/Secure Preferences" "$dir/Preferences" || continue
+    [ -n "$(lsof -t -- "$dir/History" "$dir/Cookies" "$dir/Network/Cookies" "$dir/places.sqlite" "$dir/cookies.sqlite" 2>/dev/null || true)" ] || continue
+    printf '%s\t%s\n' "$browser" "$name"
+  done | sort -u | awk -F'\t' '$1!=b{if (b) print l; b=$1; l=toupper(substr(b,1,1)) substr(b,2) ": " $2; next} {l=l ", " $2} END{if (b) print l}'
+}
+
+# Programs of this user that are connected to a saved work address.
+open_connections() {
+  local pid path
+  { lsof -nP -iTCP -iUDP -sTCP:ESTABLISHED,SYN_SENT -Fpn 2>/dev/null || true; } |
+    awk 'NR==FNR{work[$1];next} /^p/{pid=substr($0,2)} /^n.*->/{sub(/.*->/,""); sub(/:[0-9]+$/,""); gsub(/[][]/,""); if ($0 in work) print pid}' "$ADDRESSES" - |
+    sort -u | while read -r pid; do
+      path=$(ps -o comm= -p "$pid" || true)
+      case "$path" in
+        */com.apple.WebKit.Networking) path="Safari (WebKit)" ;;  # Safari and other WebKit apps connect through it
+        *.app/*) path=${path%%.app/*} ;;
+      esac
+      [ -z "$path" ] || basename "$path"
+    done | sort -u
+}
+
+# Known work software, and apps from the list, with a running process or a loaded launchd job.
+background_tasks() {
+  local jobs paths name label bundle
+  jobs=$({ launchctl print system; launchctl print "gui/$(id -u "$USER_NAME")"; } 2>/dev/null |
+    awk '/^\tservices = \{/{s=1;next} /^\t\}/{s=0} s{print $NF}' | grep -vE '^(application|com\.apple)\.' || true)
+  paths=$(ps -axo comm= | grep -F '.app/' || true)
+  {
+    while IFS=';' read -r name label bundle; do
+      if grep -qiE "^$label" <<<"$jobs" || grep -qE "/$bundle\.app/" <<<"$paths"; then echo "$name"; fi
+    done <<<"$KNOWN"
+    while IFS= read -r name; do
+      if [ -n "$name" ] && grep -qF "/$name.app/" <<<"$paths"; then echo "$name"; fi
+    done < <(apps)
+  } | sort -u
+}
+
+# Work cloud folders and Exchange accounts set up on this Mac.
+syncs() {
+  find "$USER_HOME/Library/CloudStorage" -maxdepth 1 \( -name 'OneDrive*' -o -name 'Box*' \) ! -name 'OneDrive-Personal' 2>/dev/null | sed 's|.*/||' || true
+  sqlite3 -readonly "$USER_HOME/Library/Accounts/Accounts4.sqlite" "select distinct 'Exchange account' from ZACCOUNT a join ZACCOUNTTYPE t on a.ZACCOUNTTYPE=t.Z_PK where t.ZIDENTIFIER like '%exchange%' and a.ZACTIVE=1" 2>/dev/null || echo '?'
+}
+
+report() { # label, names, separator
+  local names hidden=
+  names=$(grep -vxF '?' <<<"$2" | awk -v s="$3" 'NF{printf "%s%s", sep, $0; sep=s}' || true)
+  if grep -qxF '?' <<<"$2"; then hidden=1; fi
+  if [ -n "$names" ]; then echo "$1: $names${hidden:+$3more not checked}"
+  elif [ -n "$hidden" ]; then echo "$1: not checked, needs Full Disk Access"
+  else echo "$1: none"; fi
+}
+
 case "${1:-}" in
   off)
     need_root off; check_markers
     list=$(domains); app_list=$(apps)
-    is_blocked || cp -p "$HOSTS" "$BACKUP"
+    is_blocked || { cp -p "$HOSTS" "$BACKUP"; save_addresses "$list"; }
     { without_block; echo "$BEGIN"; awk '{print "0.0.0.0 " $1; print ":: " $1}' <<<"$list"; echo "$END"; } | save
     flush
     set_extension true
@@ -108,6 +241,18 @@ case "${1:-}" in
   status)
     check_markers
     if is_blocked; then echo "Block is ON."; verify; else echo "Block is OFF."; fi ;;
+  check)
+    config >/dev/null
+    report "Open work profiles" "$(open_profiles)" "; "
+    if ! is_blocked; then echo "Work connections: not checked, work is on"
+    elif [ ! -s "$ADDRESSES" ]; then echo "Work connections: not checked, addresses are not saved yet"
+    else report "Work connections" "$(open_connections)" ", "; fi
+    report "Background tasks" "$(background_tasks)" ", "
+    report "Work syncs" "$(syncs)" ", " ;;
+  addresses)
+    list=$(domains); save_addresses "$list"
+    [ -s "$ADDRESSES" ] || die "No addresses found. Check your internet connection."
+    echo "Addresses saved: $(wc -l < "$ADDRESSES" | tr -d ' ')" ;;
   list) domains ;;
-  *) echo "sudo work off | sudo work on | work status | work list"; exit 2 ;;
+  *) echo "sudo work off | sudo work on | work status | work check | work addresses | work list"; exit 2 ;;
 esac

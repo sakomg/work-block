@@ -9,6 +9,7 @@ enum Palette {
     static let day = Color(red: 0.70, green: 0.86, blue: 0.91)
     static let haze = Color(red: 0.93, green: 0.96, blue: 0.95)
     static let ink = Color(red: 0.09, green: 0.20, blue: 0.30)
+    static let clear = Color(red: 0.30, green: 0.68, blue: 0.56)
 }
 
 /// A briefcase with the sun going down inside it.

@@ -10,6 +10,8 @@ Use the app, or the commands:
 sudo work off     # block work services
 sudo work on      # bring them back
 work status       # show whether the block is on, and check it
+work check        # show work activity that is still left on this Mac
+work addresses    # look up the addresses of your hosts, for the connections check
 work list         # show the hosts from your config
 ```
 
@@ -50,13 +52,13 @@ You need macOS 13 or later and an administrator account. If your Mac is managed 
 4. If you keep work in a separate browser profile, load the [browser extension](#browser-extension) there.
 5. Open **Work Block** from Spotlight, press **Turn work off** and check that work sites stop loading. Press **Turn work on** to go back.
 
-The app is built on your Mac from the source in `app` and installed to the Applications folder of your home folder. It shows whether work is on or off, how many hosts are blocked and which of your apps are still open.
+The app is built on your Mac from the source in `app` and installed to the Applications folder of your home folder. It shows whether work is on or off, how many hosts are blocked, which of your apps are still open and [what is still active](#what-is-still-active).
 
 To update, run `git pull` and `./install.sh` again, then click the reload icon on the extension's card in each work profile. Your list is kept.
 
 ### Browser extension
 
-Use it if you keep work in a separate profile of a Chromium browser such as Chrome, Edge or Dia. Do this once in each work profile, and never in your personal one:
+Use it if you keep work in a separate profile of a Chromium browser such as Chrome, Edge, Brave, Vivaldi, Opera, Arc or Dia. Safari and Firefox cannot load it, see [Browsers](#browsers). Do this once in each work profile, and never in your personal one:
 
 1. Open the extensions page, `chrome://extensions`, in a work profile window.
 2. Turn on Developer mode.
@@ -65,6 +67,20 @@ Use it if you keep work in a separate profile of a Chromium browser such as Chro
 The extension reads its state from a local file. It has no access to your pages or history and sends nothing. A switch takes up to 30 seconds, then open tabs reload. The icon shows `OFF` while the profile is blocked.
 
 Click the icon to see the state of that profile. To switch it, use the app or the commands.
+
+### Browsers
+
+`/etc/hosts` applies to every browser. The rest depends on the browser:
+
+| Browser | Extension | Open work profiles | Work connections |
+| --- | --- | --- | --- |
+| Chrome, Edge, Brave, Vivaldi, Opera, Arc, Dia and other Chromium browsers | Yes | Yes | Yes |
+| Firefox, Zen and other Firefox browsers | No | Yes, if named in your list | Yes |
+| Safari | No | No, macOS protects its profiles | Yes, as "Safari (WebKit)" |
+
+Name a work profile in your list to watch it without the extension: `profile Work`. The name matches in every browser.
+
+If you use a whole browser only for work, add it as an app, for example `app Safari` or `app Google Chrome`. It then quits when you turn work off.
 
 ## Build your list
 
@@ -76,7 +92,7 @@ To find the names you need:
 - open a work site, then check the Network tab in the browser developer tools;
 - add the sign-in host too, for example `login.microsoftonline.com`.
 
-To quit an app when the block turns on, add a line such as `app Slack`.
+To quit an app when the block turns on, add a line such as `app Slack`. To watch a browser profile, add a line such as `profile Work`.
 
 Your list can reveal your employer, clients and internal systems. It lives outside this repository. Keep it private.
 
@@ -91,11 +107,36 @@ The app does the same as the two commands.
 
 If you edit the list while the block is on, run `sudo work off` again to apply it.
 
+## What is still active
+
+The app repeats these checks every 5 seconds while it is open. `work check` prints the same. The checks only read local state and contact nothing.
+
+| Indicator | What it looks for |
+| --- | --- |
+| Open work profiles | Browser profiles that have the Work Block extension or are named in your list, and that a browser has loaded. A profile can stay loaded after you close its windows, until you quit the browser. |
+| Work connections | Programs in your account with a live connection to an address that belonged to one of your hosts when they were last looked up. |
+| Background tasks | Running programs or loaded background jobs of common work software: Microsoft updater, Teams, Outlook, OneDrive, Company Portal, Slack, Zoom, Webex, Box, Cisco VPN, GlobalProtect, Zscaler and Jamf, plus the apps on your list. |
+| Work syncs | OneDrive and Box folders, and Exchange accounts in macOS. |
+
+The button next to a line helps you deal with it:
+
+- **Quit** closes the app or browser, with its personal windows too. Reopen the browser with your personal profile only.
+- **Check now** looks up the addresses of your hosts and saves them in `~/.config/work-block/addresses.txt`. This asks your DNS server for the names on your list and does not connect to them. `work off` does the same just before it blocks the hosts, so you need the button only if there are no saved addresses.
+- **Allow access** opens Full Disk Access in System Settings and shows the app in Finder. macOS hides the account list and the data of some browsers, such as Chrome, Edge and Firefox, from other apps. Turn Work Block on in that list, or drag it there, and reopen it. This lets the app read all your files, so it is your choice: without it these lines say "Not checked". You may need to allow it again after an update.
+- **Open accounts** and **Open settings** open the place in System Settings where you can turn a sync or a background item off.
+
+Keep in mind:
+
+- "Safari (WebKit)" can also be another app that shows web pages through the macOS web engine, such as Mail.
+- Large services share addresses, so a personal site can show up under Work connections.
+- Work syncs shows what is set up, even if your hosts list already blocks it.
+- "None" means none of these checks found anything. It does not cover software they do not know.
+
 ## Limits
 
 - Only the exact names on your list are blocked. A host you missed still works, so keep work apps and browser profiles closed.
 - Shared services are blocked for personal accounts too. If you block `slack.com`, all your Slack workspaces stop.
-- A VPN, a proxy or a browser with its own secure DNS may bypass `/etc/hosts`. Test with your own setup.
+- A VPN, a proxy, iCloud Private Relay or a browser with its own secure DNS may bypass `/etc/hosts`. Test with your own setup.
 - The extension blocks page requests. It does not cover the browser's own traffic or other extensions, so keep work profiles closed.
 - Sessions can still expire on their own while you are away.
 - This prevents accidental connections. It is not a security boundary, and it does not replace your employer's rules on travel and work data.

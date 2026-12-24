@@ -2,8 +2,12 @@ import SwiftUI
 
 struct MainView: View {
     var status: Status?
+    var indicators: [Indicator]?
     var busy = false
     var problem: String?
+    var fixing: Fix?
+    var fix: (Indicator) -> Fix? = { _ in nil }
+    var apply: (Fix) -> Void = { _ in }
     var toggle: () -> Void = {}
     var editList: () -> Void = {}
 
@@ -11,26 +15,28 @@ struct MainView: View {
     private var text: Color { off ? Palette.cream : Palette.ink }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                Logo(size: 34)
-                Text("Work Block").font(.system(size: 15, weight: .semibold))
+        HStack(alignment: .top, spacing: 24) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 10) {
+                    Logo(size: 34)
+                    Text("Work Block").font(.system(size: 15, weight: .semibold))
+                }
+                Text(title)
+                    .font(.system(size: 42, weight: .bold, design: .rounded))
+                    .padding(.top, 26)
+                Text(subtitle)
+                    .font(.system(size: 14))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 2)
             }
-            Text(title)
-                .font(.system(size: 42, weight: .bold, design: .rounded))
-                .padding(.top, 26)
-            Text(subtitle)
-                .font(.system(size: 14))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 2)
-            Spacer()
-            panel
+            .frame(width: 260, alignment: .leading)
+            .padding(.top, 8)
+            panel.frame(maxHeight: .infinity)
         }
         .foregroundStyle(text)
         .padding(.horizontal, 24)
-        .padding(.top, 8)
         .padding(.bottom, 24)
-        .frame(width: 400, height: 568)
+        .frame(width: 780, height: 468)
         .background(alignment: .top) { Scene(off: off).ignoresSafeArea() }
         .animation(.easeInOut(duration: 0.9), value: off)
     }
@@ -47,21 +53,28 @@ struct MainView: View {
     }
 
     private var panel: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 11) {
             if let problem {
-                Text(problem).font(.system(size: 12)).lineLimit(5).textSelection(.enabled)
+                Text(problem).font(.system(size: 12)).lineLimit(2).textSelection(.enabled)
             }
             if let status {
                 row("Hosts", hosts(status), alert: status.workOff && status.notBlocked > 0)
                 if !status.apps.isEmpty {
                     row("Apps", apps(status), alert: status.workOff && !status.openApps.isEmpty)
                 }
-                row("Work profiles", off ? "Set to block" : "Set to open")
+                row("Browser extension", off ? "Set to block" : "Set to open")
+                Divider().overlay(text.opacity(0.2))
+                Text(leftoverTitle).font(.system(size: 13, weight: .semibold))
+                if indicators?.isEmpty == true {
+                    Text("Run install.sh again to update the work command.").font(.system(size: 12))
+                }
+                ForEach(indicators ?? []) { indicatorRow($0) }
             }
+            Spacer(minLength: 0)
             Button(action: toggle) {
                 Text(busy ? "Switching..." : off ? "Turn work on" : "Turn work off")
                     .font(.system(size: 16, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .frame(maxWidth: .infinity, minHeight: 44)
                     .foregroundStyle(off ? Palette.night : Palette.cream)
                     .background(off ? Palette.sun : Palette.ink, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .contentShape(Rectangle())
@@ -80,6 +93,45 @@ struct MainView: View {
         }
         .padding(18)
         .background(off ? Palette.night : Color.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    private var leftoverTitle: String {
+        guard let indicators else { return "Checking what is active" }
+        if indicators.isEmpty { return "Activity was not checked" }
+        guard off else { return "Active on this Mac" }
+        let found = indicators.filter { $0.state == .found }.count
+        if found > 0 { return "Still active on this Mac" }
+        return indicators.contains { $0.state == .unknown } ? "Nothing found, some checks did not run" : "Nothing left running"
+    }
+
+    private func indicatorRow(_ item: Indicator) -> some View {
+        let color = item.state == .unknown ? text.opacity(0.5) : item.state == .clear ? Palette.clear : off ? Palette.coral : Palette.sun
+        let icon = item.state == .unknown ? "questionmark.circle" : item.state == .clear ? "checkmark.circle.fill" : "exclamationmark.circle.fill"
+        let action = fix(item)
+        return HStack(spacing: 10) {
+            Image(systemName: icon).font(.system(size: 15)).foregroundStyle(color)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.name).font(.system(size: 13, weight: .medium))
+                Text(item.value.prefix(1).uppercased() + item.value.dropFirst())
+                    .font(.system(size: 12)).opacity(0.75).lineLimit(1).help(item.value)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 8)
+            if let action {
+                Button { apply(action) } label: {
+                    Text(fixing == action ? "Working..." : action.title)
+                        .font(.system(size: 12, weight: .semibold))
+                        .padding(.horizontal, 12).frame(height: 26)
+                        .background(text.opacity(0.14), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .fixedSize()
+                .disabled(busy || fixing != nil)
+                .help(action.help)
+            }
+        }
+        .frame(height: 32)
     }
 
     private func row(_ name: String, _ value: String, alert: Bool = false) -> some View {
@@ -105,7 +157,7 @@ struct MainView: View {
 /// Day over the sea while work is on, sunset while it is off.
 private struct Scene: View {
     var off: Bool
-    private let horizon: CGFloat = 345
+    private let horizon: CGFloat = 336
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -115,7 +167,7 @@ private struct Scene: View {
                 .opacity(off ? 1 : 0)
             Circle().fill(Palette.sun)
                 .frame(width: 130, height: 130)
-                .offset(x: off ? 0 : 110, y: off ? horizon - 72 : 196)
+                .offset(x: off ? -236 : -200, y: off ? horizon - 72 : 212)
             VStack(spacing: 0) {
                 Color.clear.frame(height: horizon)
                 ZStack(alignment: .top) {
@@ -127,7 +179,7 @@ private struct Scene: View {
                         }
                     }
                     .padding(.top, 8)
-                    .offset(x: off ? 0 : 110)
+                    .offset(x: off ? -236 : -200)
                     .opacity(off ? 0.9 : 0.55)
                 }
             }

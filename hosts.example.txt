@@ -4,6 +4,9 @@
 # Apps to quit when the block is turned on (exact process name)
 app Slack
 
+# Work browser profiles to watch, by the name shown in the browser
+# profile Work
+
 # Chat
 slack.com
 app.slack.com
