@@ -1,5 +1,5 @@
 #!/bin/bash
-# work-block: block work services on this Mac through /etc/hosts and keep logins.
+# work-block: block work services on this Mac and keep logins.
 #   sudo work off   block        sudo work on   unblock        work status
 set -euo pipefail
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
@@ -12,9 +12,13 @@ END='# <<< work-block'
 USER_NAME=${SUDO_USER:-$(id -un)}
 USER_HOME=$(dscl . -read "/Users/$USER_NAME" NFSHomeDirectory 2>/dev/null | sed 's/^NFSHomeDirectory: *//')
 CONFIG="$USER_HOME/.config/work-block/hosts.txt"
+EXTENSION="$USER_HOME/.config/work-block/extension"
 
 die() { echo "$*" >&2; exit 1; }
-need_root() { [ "$(id -u)" = 0 ] || die "sudo is required: sudo work $1"; }
+need_root() {
+  [ "$(id -u)" = 0 ] || die "sudo is required: sudo work $1"
+  [ "$USER_NAME" != root ] || die "Run this with sudo from your own account."
+}
 
 # Config without comments, blank lines and surrounding spaces.
 config() {
@@ -67,6 +71,14 @@ verify() {
   [ "$bad" = 0 ]
 }
 
+# The browser extension reads this file. Written as the user, not as root.
+as_user() { sudo -u "$USER_NAME" "$@"; }
+set_extension() {
+  [ -d "$EXTENSION" ] || return 0
+  echo "{\"blocked\": $1}" | as_user tee "$EXTENSION/state.json" >/dev/null
+  echo "Browser extension switched, allow it up to 30 seconds."
+}
+
 quit_apps() {
   local a
   while read -r a; do
@@ -81,15 +93,17 @@ case "${1:-}" in
     is_blocked || cp -p "$HOSTS" "$BACKUP"
     { without_block; echo "$BEGIN"; awk '{print "0.0.0.0 " $1; print ":: " $1}' <<<"$list"; echo "$END"; } | save
     flush
+    set_extension true
     [ -z "$app_list" ] || quit_apps "$app_list"
     sleep 1
     verify || exit 1
     echo "Work hosts are BLOCKED."
-    echo "Close work windows and restart your browser: old connections may still be open." ;;
+    echo "Keep work browser windows closed." ;;
   on)
     need_root on; check_markers
     without_block | save
     flush
+    set_extension false
     echo "Block removed, work services are available." ;;
   status)
     check_markers

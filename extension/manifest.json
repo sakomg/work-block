@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Work Block",
+  "version": "1.2.0",
+  "description": "Blocks every page request in this browser profile while work-block is on.",
+  "minimum_chrome_version": "120",
+  "permissions": ["declarativeNetRequest", "alarms"],
+  "action": { "default_title": "Work Block", "default_popup": "popup.html" },
+  "background": { "service_worker": "background.js" }
+}
