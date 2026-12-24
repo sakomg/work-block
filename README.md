@@ -4,6 +4,14 @@ One command to switch off work services on your Mac while you are on holiday, an
 
 ![The Work Block app with work on and with work off](docs/app.png)
 
+It has three parts:
+
+| Part | What it does | Where it works |
+| --- | --- | --- |
+| Mac app | The switch, and a view of what is still active | macOS 13 or later |
+| `work` command | Blocks the hosts on your list for every app on the Mac. The app uses it too | macOS 13 or later |
+| [Browser extension](#browser-extension) | Blocks every page in your work browser profile, also sites missing from your list | Chrome, Edge, Brave, Vivaldi, Opera, Arc, Dia |
+
 Use the app, or the commands:
 
 ```
@@ -27,6 +35,18 @@ work list         # show the hosts from your config
 
 ## Install
 
+### With Codex or another coding agent
+
+Paste this into the agent. It installs what is missing and checks each step. You type your Mac password, review the hosts list and load the browser extension.
+
+```
+Install Work Block on this Mac. Fetch these instructions with curl and follow them step by step:
+https://raw.githubusercontent.com/sakomg/work-block/main/docs/install-with-codex.md
+Read them fully first. Stop and ask me whenever a step needs me or the result differs from what is expected.
+```
+
+### By hand
+
 You need macOS 13 or later and an administrator account. If your Mac is managed by your company, check with IT first: it may restrict changes to `/etc/hosts` or browser extensions.
 
 1. Install Apple's command line tools, if you do not have them:
@@ -49,26 +69,29 @@ You need macOS 13 or later and an administrator account. If your Mac is managed 
    open -e ~/.config/work-block/hosts.txt
    ```
 
-4. If you keep work in a separate browser profile, load the [browser extension](#browser-extension) there.
+4. If you keep work in a separate browser profile, load the [browser extension](#browser-extension) there. The installer copies its files to your Mac, but only you can add it to the browser.
 5. Open **Work Block** from Spotlight, press **Turn work off** and check that work sites stop loading. Press **Turn work on** to go back.
-
-To have a coding agent do this for you, give it [these instructions](docs/install-with-codex.md).
 
 The app is built on your Mac from the source in `app` and installed to the Applications folder of your home folder. It shows your current IP address and country, whether work is on or off, how many hosts are blocked, which of your apps are still open and [what is still active](#what-is-still-active).
 
-To update, run `git pull` and `./install.sh` again, then click the reload icon on the extension's card in each work profile. Your list is kept.
+### Update
+
+Run `git pull` and `./install.sh` in the `work-block` folder, then click the reload icon on the extension's card in each work profile. Your list is kept, so new hosts in `hosts.example.txt` are not added to it. Compare the two if you want them.
 
 ### Browser extension
 
-Use it if you keep work in a separate profile of a Chromium browser such as Chrome, Edge, Brave, Vivaldi, Opera, Arc or Dia. Safari and Firefox cannot load it, see [Browsers](#browsers). Do this once in each work profile, and never in your personal one:
+Use it if you keep work in a separate profile of a Chromium browser such as Chrome, Edge, Brave, Vivaldi, Opera, Arc or Dia. Safari and Firefox cannot load it, see [Browsers](#browsers). Without a separate work profile you do not need it.
+
+**Never load it in your personal profile: it blocks every page there.** Do this once in each work profile:
 
 1. Open the extensions page, `chrome://extensions`, in a work profile window.
 2. Turn on Developer mode.
 3. Click "Load unpacked" and choose `~/.config/work-block/extension`. Press Cmd+Shift+G in the file dialog to paste the path.
+4. Turn work off in the app, wait 30 seconds and check that no page opens in this profile.
 
-The extension reads its state from a local file. It has no access to your pages or history and sends nothing. A switch takes up to 30 seconds, then open tabs reload. The icon shows `OFF` while the profile is blocked.
+The extension reads its state from a local file. It has no access to your pages or history and sends nothing. A switch takes up to 30 seconds, then open tabs reload. The icon shows `OFF` while the profile is blocked. If you do not see it, open the extensions menu in the toolbar and pin Work Block.
 
-Click the icon to see the state of that profile. To switch it, use the app or the commands.
+Click the icon to see the state of that profile. The extension has no switch of its own: use the app or the commands.
 
 ### Browsers
 
@@ -100,14 +123,26 @@ Your list can reveal your employer, clients and internal systems. It lives outsi
 
 ## Use it
 
-1. Try it a few days before you leave: run `sudo work off`, wait 30 seconds, and check that work sites fail and personal sites open.
-2. Run `sudo work on` to get back to work.
-3. Before the trip, run `sudo work off` again, close your work browser windows and restart the browser.
-4. After the trip, run `sudo work on`.
-
-The app does the same as the two commands.
+Try it a few days before you leave: press **Turn work off**, wait 30 seconds, and check that work sites fail and personal sites open. Press **Turn work on** to get back to work. `sudo work off` and `sudo work on` do the same.
 
 If you edit the list while the block is on, run `sudo work off` again to apply it.
+
+### Before the trip
+
+1. Agree the trip with your security team. Your employer may not allow work devices or accounts in some countries.
+2. Close the tabs in your work browser profiles. Browsers can restore them at the next start.
+3. Look for work sign-ins in your personal profile. Links from mail and chat often open there, and the extension does not protect it. Delete the cookies of work sites, such as Slack or Microsoft 365. You will need to sign in to them again in that profile.
+4. Close work projects in your code editor. Extensions and command line tools can sign in by themselves, often through a shared host such as `login.salesforce.com`. Add that host to your list.
+5. Press **Turn work off** while you are still at home. Check that Hosts shows all blocked, and that Open work profiles and Work connections show "None" or "pages blocked".
+6. Check your phone. Work Block does not cover it: look at mail, calendar, chat and sign-in apps.
+
+### During the trip
+
+Do not press **Turn work on**, do not open work links and do not approve sign-in requests on your phone.
+
+### After the trip
+
+Press **Turn work on** and open your work apps again.
 
 ## What is still active
 

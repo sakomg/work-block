@@ -13,6 +13,10 @@ Work Block blocks work services on a Mac during a holiday and keeps the user sig
 - Do not edit `/etc/hosts` yourself. Do not delete cookies, sign out of anything or quit the user's apps.
 - Do not run `work off` or press "Turn work off" until the user has saved their work and says yes.
 
+## If Work Block is already installed
+
+`test -x /usr/local/bin/work && echo INSTALLED` tells you. Then this is an update: run steps 1, 2, 3 and 5, keep the user's list, and ask the user to click the reload icon on the Work Block card at `chrome://extensions` in each work profile. Skip step 7 if `/usr/local/bin/work status` says `Block is ON.`, because the test would lift the block.
+
 ## 1. Check the Mac
 
 ```bash
@@ -152,7 +156,9 @@ Expect: `COMMAND OK`, `APP OK`, the manifest path, the number of hosts in the li
 
 ## 6. Load the browser extension
 
-Browsers do not allow this from the command line, so the user does it. Skip it for Safari and Firefox, and if work has no separate browser profile. Never load it in a personal profile: it blocks every page there.
+The installer already copied the extension to `~/.config/work-block/extension`. While work is off it blocks every page in the work profile, also sites missing from the list. It works in Chrome, Edge, Brave, Vivaldi, Opera, Arc and Dia.
+
+Browsers do not allow loading it from the command line, so the user does it. Skip it for Safari and Firefox, and if work has no separate browser profile. **Never load it in a personal profile: it blocks every page there.**
 
 ```bash
 printf %s "$HOME/.config/work-block/extension" | pbcopy
@@ -163,6 +169,7 @@ Tell the user, for each work profile:
 1. Open a window of the work profile and go to `chrome://extensions`.
 2. Turn on Developer mode.
 3. Click Load unpacked, press Cmd+Shift+G, paste the path with Cmd+V, press Enter and click Select.
+4. Check that the Work Block card appears and is turned on.
 
 When they are done, wait 30 seconds and run `/usr/local/bin/work check`. Expect the work profile under `Open work profiles` while its window is open.
 
@@ -190,7 +197,7 @@ Then the user presses **Turn work on**. Expect `Block is OFF.` from `work status
 Tell the user:
 
 - which steps passed, which did not, and the number of hosts;
-- before the trip: press Turn work off at home, check that Hosts shows all blocked, and close work tabs;
+- before the trip: follow "Before the trip" in `README.md`. Mention work sign-ins in the personal browser profile and work projects in the code editor;
 - during the trip: do not press Turn work on, and do not open work links in a personal profile;
 - after the trip: press Turn work on;
 - the phone is not covered: check work mail, chat and sign-in apps there;
