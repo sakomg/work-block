@@ -43,7 +43,7 @@ You need macOS 13 or later and an administrator account. If your Mac is managed 
    ./install.sh
    ```
 
-3. Open the list and replace the examples with your own hosts. See [Build your list](#build-your-list).
+3. Open the list. It starts with common hosts of Microsoft 365, Slack, Box, Salesforce and Atlassian. Delete what you do not use for work and add your own company hosts. See [Build your list](#build-your-list).
 
    ```
    open -e ~/.config/work-block/hosts.txt

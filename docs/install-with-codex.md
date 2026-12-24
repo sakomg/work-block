@@ -77,7 +77,7 @@ Expect: `## main...origin/main` and the listed files. If `git clone` fails, chec
 
 ## 4. Prepare the hosts list
 
-The repository has examples only. Without a real list almost nothing is blocked. Ask the user which case applies.
+`hosts.example.txt` covers common hosts of Microsoft 365, Slack, Box, Salesforce and Atlassian. It has no company or client sites, so those stay open until the user adds them. Ask the user which case applies.
 
 **A. A colleague gave them a `hosts.txt`.** Ask for its path. Do not open it. Replace the path below:
 
@@ -110,11 +110,19 @@ wc -l < ~/.config/work-block/candidates.txt
 open -e ~/.config/work-block/candidates.txt
 ```
 
-The user deletes every personal line in TextEdit, keeps the work hosts and saves. Remind them to add the sign-in hosts, such as `login.microsoftonline.com`, and lines such as `app Slack` and `app Microsoft Outlook` for apps to quit. When they say it is ready:
+The user deletes every personal line in TextEdit, keeps the work hosts and saves. The next command adds them to the common list. When they say it is ready:
 
 ```bash
 [ -e ~/.config/work-block/hosts.txt ] && cp -p ~/.config/work-block/hosts.txt ~/.config/work-block/hosts.previous.txt
-install -m 600 ~/.config/work-block/candidates.txt ~/.config/work-block/hosts.txt && rm ~/.config/work-block/candidates.txt
+{ grep -vE 'your-company|example\.com' ~/dev/work-block/hosts.example.txt; echo; echo "# My work hosts"; cat ~/.config/work-block/candidates.txt; } > ~/.config/work-block/hosts.new.txt
+install -m 600 ~/.config/work-block/hosts.new.txt ~/.config/work-block/hosts.txt && rm ~/.config/work-block/hosts.new.txt ~/.config/work-block/candidates.txt
+open -e ~/.config/work-block/hosts.txt
+```
+
+Ask the user to delete common services that they need during the holiday.
+
+```bash
+grep -cE '^[a-z0-9]' ~/.config/work-block/hosts.txt
 ```
 
 `Operation not permitted` means that macOS hides the browser data. Do not work around it. Ask the user to write the list by hand: `open -e ~/.config/work-block/hosts.txt` after step 5.

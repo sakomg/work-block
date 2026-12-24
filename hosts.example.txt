@@ -1,28 +1,135 @@
-# Copy to ~/.config/work-block/hosts.txt and replace with your own hosts.
+# Your list lives in ~/.config/work-block/hosts.txt. The installer puts this file there if you have none.
 # One exact host name per line. No URLs, no wildcards.
+# Common services are ready to use. Delete the ones you do not use for work,
+# replace every "your-company" line and add your own company and client sites.
 
 # Apps to quit when the block is turned on (exact process name)
 app Slack
+app Microsoft Outlook
 
 # Work browser profiles to watch, by the name shown in the browser
 # profile Work
 
-# Chat
-slack.com
+# Your company
+intranet.example.com
+sso.example.com
+your-company.sharepoint.com
+your-company-my.sharepoint.com
+
+# Slack
+your-company.slack.com
+a.slack-edge.com
+api.slack.com
 app.slack.com
 edgeapi.slack.com
-wss-primary.slack.com
+files.slack.com
+o365addon.builtbyslack.com
+slack.com
+slackb.com
 wss-backup.slack.com
-your-company.slack.com
+wss-mobile.slack.com
+wss-primary.slack.com
 
-# Microsoft 365
-login.microsoftonline.com
-outlook.office.com
-outlook.cloud.microsoft
-teams.microsoft.com
-teams.cloud.microsoft
-your-company.sharepoint.com
+# Box
+your-company.app.box.com
+account.box.com
+api.box.com
+app.box.com
+sso.services.box.net
+upload.box.com
 
-# Company sites
-intranet.example.com
+# Salesforce sign-in. Also used by your other Salesforce accounts
+your-company.my.salesforce.com
+your-company.lightning.force.com
+login.salesforce.com
+test.salesforce.com
+
+# Atlassian sign-in. Also used by your other Atlassian accounts
 your-company.atlassian.net
+api.atlassian.com
+id.atlassian.com
+
+# Microsoft 365: sign-in
+device.login.microsoftonline.com
+enterpriseregistration.windows.net
+graph.microsoft.com
+login.microsoft.com
+login.microsoftonline.com
+login.windows.net
+myaccess.microsoft.com
+myaccount.microsoft.com
+myapplications.microsoft.com
+myapps.microsoft.com
+mysignins.microsoft.com
+sts.windows.net
+
+# Microsoft 365: Teams
+api-apac.flightproxy.teams.microsoft.com
+api-emea.flightproxy.teams.microsoft.com
+api.flightproxy.teams.microsoft.com
+asyncgw.teams.microsoft.com
+config.teams.microsoft.com
+eu-prod.asyncgw.teams.microsoft.com
+go-eu.trouter.teams.microsoft.com
+go.trouter.teams.microsoft.com
+presence.teams.microsoft.com
+prod.appsuggestions.teams.cloud.microsoft
+statics.teams.microsoft.com
+tasks.teams.microsoft.com
+teams.cloud.microsoft
+teams.microsoft.com
+teams.public.onecdn.static.microsoft
+us-prod.asyncgw.teams.microsoft.com
+
+# Microsoft 365: Outlook
+autodiscover-s.outlook.com
+eur02.safelinks.protection.outlook.com
+nam12.safelinks.protection.outlook.com
+outlook-sdf.office.com
+outlook-sdf.office365.com
+outlook.cloud.microsoft
+outlook.office.com
+outlook.office365.com
+sdf.outlook.cloud.microsoft
+
+# Microsoft 365: Office and Copilot. Personal Word, Excel and PowerPoint on the web stop too
+augloop.office.com
+augloop.svc.cloud.microsoft
+can.loki.delve.office.com
+chat.svc.m365.cloud.microsoft
+common.online.office.com
+copilot.cloud.microsoft
+cr.m365copilotapp.svc.cloud.microsoft
+ecs.office.com
+editor.svc.cloud.microsoft
+euc-common.online.office.com
+euc-excel.officeapps.live.com
+euc-powerpoint.officeapps.live.com
+euc-word-edit.officeapps.live.com
+euc-word-view.officeapps.live.com
+eudb.webshell.suite.office.com
+eur.loki.delve.office.com
+excel.cloud.microsoft
+excel.officeapps.live.com
+forms.cloud.microsoft
+gb4-powerpoint.officeapps.live.com
+gb5-excel.officeapps.live.com
+gbc-excel.officeapps.live.com
+gcc.augloop.svc.cloud.microsoft
+loki.delve.office.com
+m365.cloud.microsoft
+m365copilotapp.svc.cloud.microsoft
+messaging.engagement.office.com
+mop.svc.cloud.microsoft
+nam.loki.delve.office.com
+oauth.officeapps.live.com
+onedrive.cloud.microsoft
+onenote.cloud.microsoft
+powerpoint.cloud.microsoft
+signout.sharepoint.com
+substrate.office.com
+templates.office.com
+to-do.office.com
+webshell.suite.office.com
+www.microsoft365.com
+www.office.com
